@@ -1,0 +1,51 @@
+// --- Configuration (set these to match your project structure if they differ) ---
+var homeHtmlUrl = "snippets/home-snippet.html";
+var allCategoriesUrl = "https://davids-restaurant.herokuapp.com/categories.json";
+
+// Helper: replace {{propName}} placeholders in a string
+function insertProperty(string, propName, propValue) {
+  var propToReplace = "{{" + propName + "}}";
+  // global replace
+  return string.split(propToReplace).join(propValue);
+}
+
+// Helper: show a loading message (if your project already has showLoading, you can remove / ignore this)
+function showLoading(selector) {
+  var html = "<div class='text-center'><img src='images/ajax-loader.gif' alt='loading'></div>";
+  document.querySelector(selector).innerHTML = html;
+}
+
+// --- Main: load the home page, but first fetch categories and pick a random short_name ---
+$dc.loadHome = function() {
+  // show spinner / loading in the main content area
+  showLoading("#main-content");
+
+  // 1) get all categories (JSON)
+  $ajaxUtils.sendGetRequest(allCategoriesUrl, function(categories) {
+    // safety: ensure categories is an array
+    if (!Array.isArray(categories) || categories.length === 0) {
+      // fallback: just load home snippet without random replacement
+      $ajaxUtils.sendGetRequest(homeHtmlUrl, function(homeHtml) {
+        document.querySelector("#main-content").innerHTML = homeHtml;
+      }, false);
+      return;
+    }
+
+    // 2) pick a random category
+    var randomIndex = Math.floor(Math.random() * categories.length);
+    var randomCategoryShortName = categories[randomIndex].short_name;
+
+    // wrap in single quotes so the onclick call becomes: $dc.loadMenuItems('SP');
+    var randomCategoryShortNameQuoted = "'" + randomCategoryShortName + "'";
+
+    // 3) get the home snippet HTML (as text)
+    $ajaxUtils.sendGetRequest(homeHtmlUrl, function(homeHtml) {
+      // 4) replace the placeholder with the quoted short_name
+      var finalHtml = insertProperty(homeHtml, "randomCategoryShortName", randomCategoryShortNameQuoted);
+
+      // 5) insert into the page
+      document.querySelector("#main-content").innerHTML = finalHtml;
+    }, false); // false => don't try to parse HTML as JSON
+  });
+};
+
